@@ -715,7 +715,7 @@ function renderRecentOrders() {
             ? 'bg-emerald-100 text-emerald-700'
             : 'bg-amber-100 text-amber-700';
 
-        const hasOrderNote = !isDone && item.order_note && String(item.order_note).trim() !== '';
+        const hasOrderNote = item.order_note && String(item.order_note).trim() !== '';
 
         return `
             <div class="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/70 hover:bg-white hover:border-indigo-200 hover:shadow-sm transition flex items-start justify-between gap-3">
@@ -738,7 +738,7 @@ function renderRecentOrders() {
                     <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${statusBadge}">
                         ${isDone ? 'Selesai' : 'Dalam Proses'}
                     </span>
-                    ${!isDone ? `
+                    ${(isSignedIn && !isDone) ? `
                         <button onclick="openCompleteModal('${item.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition cursor-pointer">
                             Selesai
                         </button>
@@ -754,6 +754,7 @@ function setStatusFilter(status) {
     currentStatusFilter = status;
     ['Semua', 'Dalam Proses', 'Selesai'].forEach(st => {
         const btn = document.getElementById(`filter-${st}`);
+        if (!btn) return;
         if (st === status) {
             btn.className = 'status-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition cursor-pointer';
         } else if (st === 'Dalam Proses') {
@@ -800,7 +801,7 @@ function renderWorkOrdersList() {
 
     emptyState.classList.add('hidden');
 
-    // 1. Render Jadual Desktop
+    // 1. Render Jadual Desktop (6 Kolum)
     desktopBody.innerHTML = filtered.map(item => {
         const isDone = item.status === 'Selesai';
         const typeBadge = item.work_type === 'Layout'
@@ -811,7 +812,8 @@ function renderWorkOrdersList() {
             ? renderStackedBlockLevelHTML(item, 'bg-slate-100 text-slate-700')
             : `<span class="inline-block text-[11px] text-slate-400 italic mt-0.5">Detail (Tanpa Blok/Aras)</span>`;
 
-        const hasOrderNote = !isDone && item.order_note && String(item.order_note).trim() !== '';
+        const hasOrderNote = item.order_note && String(item.order_note).trim() !== '';
+        const hasCompletionNote = item.completion_note && String(item.completion_note).trim() !== '';
 
         return `
             <tr class="hover:bg-indigo-50/30 transition">
@@ -828,8 +830,13 @@ function renderWorkOrdersList() {
                     <div class="font-bold text-slate-800 text-sm">${escapeHTML(item.location)}</div>
                     ${locationExtra}
                 </td>
-                <td class="py-4 px-5 align-top">
+                <td class="py-4 px-5 align-top max-w-xs">
                     <div class="font-semibold text-slate-800">${escapeHTML(item.job_category)}</div>
+                    ${hasOrderNote ? `
+                        <div class="mt-1.5 p-2 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs text-slate-700">
+                            <span class="font-bold text-amber-800">Nota:</span> ${escapeHTML(item.order_note)}
+                        </div>
+                    ` : ''}
                 </td>
                 <td class="py-4 px-5 align-top">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
@@ -838,39 +845,38 @@ function renderWorkOrdersList() {
                     </div>
                 </td>
                 <td class="py-4 px-5 align-top max-w-xs">
-                    ${isDone ? `
-                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700">
-                            <i class="fa-solid fa-circle-check"></i> Selesai
-                        </span>
-                        <div class="mt-1.5 p-2 rounded-xl bg-emerald-50/70 border border-emerald-100 text-xs text-slate-700">
-                            <span class="font-bold text-emerald-800">Nota:</span> ${escapeHTML(item.completion_note || '-')}
-                            <div class="text-[10px] text-emerald-600 mt-1 font-medium">Siap pada: ${formatDateTime(item.completed_at)}</div>
+                    ${hasCompletionNote || item.completed_at ? `
+                        <div class="p-2 rounded-xl bg-emerald-50/70 border border-emerald-100 text-xs text-slate-700">
+                            ${hasCompletionNote ? `<span class="font-bold text-emerald-800">Nota:</span> ${escapeHTML(item.completion_note)}` : '<span class="text-slate-400">-</span>'}
+                            ${item.completed_at ? `<div class="text-[10px] text-emerald-600 mt-1 font-medium">Siap pada: ${formatDateTime(item.completed_at)}</div>` : ''}
                         </div>
-                    ` : `
-                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-700">
-                            <i class="fa-solid fa-spinner fa-spin"></i> Dalam Proses
-                        </span>
-                        ${hasOrderNote ? `
-                            <div class="mt-1.5 p-2 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs text-slate-700">
-                                <span class="font-bold text-amber-800">Nota:</span> ${escapeHTML(item.order_note)}
-                            </div>
-                        ` : ''}
-                    `}
+                    ` : `<span class="text-xs text-slate-400">-</span>`}
                 </td>
-                <td class="py-4 px-5 align-top text-right whitespace-nowrap">
-                    <div class="inline-flex items-center gap-1.5">
-                        ${!isDone ? `
-                            <button onclick="openCompleteModal('${item.id}')" class="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-bold shadow-sm transition inline-flex items-center gap-1 cursor-pointer">
-                                <i class="fa-solid fa-check"></i> Selesai
-                            </button>
-                        ` : ''}
-                        <button onclick="openEditModal('${item.id}')" title="Edit Rekod" class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-700 hover:text-white text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer">
-                            <i class="fa-solid fa-pen-to-square"></i> Edit
-                        </button>
+                <td class="py-4 px-5 align-top whitespace-nowrap">
+                    <div class="flex flex-col items-start gap-2">
+                        ${isDone ? `
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700">
+                                <i class="fa-solid fa-circle-check"></i> Selesai
+                            </span>
+                        ` : `
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-700">
+                                <i class="fa-solid fa-spinner fa-spin"></i> Dalam Proses
+                            </span>
+                        `}
                         ${isSignedIn ? `
-                            <button onclick="openDeleteModal('${item.id}')" title="Padam Rekod" class="p-2 rounded-xl bg-rose-100 hover:bg-rose-600 text-rose-600 hover:text-white transition cursor-pointer">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
+                            <div class="inline-flex items-center gap-1.5">
+                                ${!isDone ? `
+                                    <button onclick="openCompleteModal('${item.id}')" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-bold shadow-sm transition inline-flex items-center gap-1 cursor-pointer">
+                                        <i class="fa-solid fa-check"></i> Selesai
+                                    </button>
+                                ` : ''}
+                                <button onclick="openEditModal('${item.id}')" title="Edit Rekod" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-700 hover:text-white text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer">
+                                    <i class="fa-solid fa-pen-to-square"></i> Edit
+                                </button>
+                                <button onclick="openDeleteModal('${item.id}')" title="Padam Rekod" class="p-1.5 rounded-xl bg-rose-100 hover:bg-rose-600 text-rose-600 hover:text-white transition cursor-pointer">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
                         ` : ''}
                     </div>
                 </td>
@@ -934,21 +940,21 @@ function renderWorkOrdersList() {
                     ` : ''}
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2 pt-1">
-                    ${!isDone ? `
-                        <button onclick="openCompleteModal('${item.id}')" class="flex-1 py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
-                            <i class="fa-solid fa-check-double"></i> Tandakan Selesai
+                ${isSignedIn ? `
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        ${!isDone ? `
+                            <button onclick="openCompleteModal('${item.id}')" class="flex-1 py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-check-double"></i> Tandakan Selesai
+                            </button>
+                        ` : ''}
+                        <button onclick="openEditModal('${item.id}')" class="py-2.5 px-3.5 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-pen-to-square"></i> Edit
                         </button>
-                    ` : ''}
-                    <button onclick="openEditModal('${item.id}')" class="py-2.5 px-3.5 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
-                        <i class="fa-solid fa-pen-to-square"></i> Edit
-                    </button>
-                    ${isSignedIn ? `
                         <button onclick="openDeleteModal('${item.id}')" class="py-2.5 px-3.5 rounded-xl bg-rose-100 text-rose-600 hover:bg-rose-600 hover:text-white text-xs font-bold transition cursor-pointer">
                             <i class="fa-solid fa-trash-can"></i> Padam
                         </button>
-                    ` : ''}
-                </div>
+                    </div>
+                ` : ''}
             </div>
         `;
     }).join('');
