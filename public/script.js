@@ -1,25 +1,24 @@
-// =========================================================================
-// KONFIGURASI SUPABASE (MASUKKAN URL & ANON KEY PROJEK SUPABASE ANDA DI SINI)
-// =========================================================================
-const SUPABASE_URL = 'https://yrwilrsvhqkowpbyhheo.supabase.co';
-
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlyd2lscnN2aHFrb3dwYnloaGVvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NjE1OTUsImV4cCI6MjExMTAzNzU5NX0.JypvmlE1j-NuN1M6kv4_cYeYjvWyvqUTj_iRL0in7IQ';
-
-// --- KONFIGURASI AKSES SIGN IN ---
+// --- KONFIGURASI AKSES SIGN IN & API D1 ---
 const ACCESS_PASSWORD = 'adm1';
 const AUTH_SESSION_KEY = 'togasan_signed_in';
+const API_BASE = '/api/work-orders';
 
 // --- PEMBOLEHUBAH GLOBAL & KEADAAN (STATE) ---
 let workOrders = [];
 let isSignedIn = sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
 let pendingAuthAction = null;
 let currentStatusFilter = 'Semua';
-let supabaseClient = null;
-let isSupabaseConnected = false;
 
 // Rujukan Carta Chart.js
 let statusDonutChart = null;
 let typeBarChart = null;
+
+function getAuthHeaders() {
+    return {
+        'Content-Type': 'application/json',
+        'X-Admin-Password': ACCESS_PASSWORD
+    };
+}
 
 // --- INISIALISASI APLIKASI ---
 window.addEventListener('DOMContentLoaded', async () => {
@@ -30,49 +29,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     resetBlockLevelList('registerBlockLevelList', [{ block: '', level: '' }]);
     setWorkType('Layout');
     initCharts();
-    await initDatabaseConnection();
     await loadWorkOrders();
-    if (isSupabaseConnected) {
-        subscribeToRealtimeChanges();
-    }
+
+    // Kemas kini automatik setiap 8 saat
+    setInterval(() => {
+        loadWorkOrders(true);
+    }, 8000);
 });
-
-function subscribeToRealtimeChanges() {
-    if (!supabaseClient) return;
-
-    supabaseClient
-        .channel('work-orders-live')
-        .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'work_orders' },
-            async () => {
-                await loadWorkOrders();
-            }
-        )
-        .subscribe((status) => {
-            console.log('Supabase Realtime status:', status);
-        });
-}
-
-// --- PENGURUSAN SAMBUNGAN SUPABASE ---
-async function initDatabaseConnection() {
-    const url = SUPABASE_URL.trim();
-    const key = SUPABASE_ANON_KEY.trim();
-
-    if (url && key && window.supabase) {
-        try {
-            supabaseClient = window.supabase.createClient(url, key);
-            const { error } = await supabaseClient.from('work_orders').select('id').limit(1);
-            if (error) throw error;
-            isSupabaseConnected = true;
-        } catch (err) {
-            console.warn('Supabase is not active, use local storage:', err.message);
-            isSupabaseConnected = false;
-        }
-    } else {
-        isSupabaseConnected = false;
-    }
-}
 
 // --- PENGURUSAN SENARAI DINAMIK BLOK & NO/TINGKAT ---
 function createBlockLevelRowHTML(pair = { block: '', level: '' }, isRequired = true, showRemove = false) {
@@ -226,6 +189,58 @@ function formatBlockLevelPlainText(item) {
     return pairs.map(p => `${p.block || '-'} (${p.level || '-'})`).join(' | ');
 }
 
+function getKategoriValue(item) {
+    const val = item?.kategori;
+    if (val === null || val === undefined) return '-';
+    const trimmed = String(val).trim();
+    return trimmed === '' ? '-' : trimmed;
+}
+
+function renderMetaBadgesHTML(item) {
+    const priority = item.priority || '-';
+    const tahap = item.tahap || '-';
+
+    const priorityClass = priority === 'Urgent'
+        ? 'bg-rose-100 text-rose-700 border-rose-200'
+        : priority === 'Tak Urgent'
+            ? 'bg-amber-100 text-amber-700 border-slate-200'
+            : 'bg-slate-100 text-slate-600 border-slate-200';
+
+    return `
+        <div class="flex flex-wrap items-center gap-1.5 mt-2">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${priorityClass}">Priority: ${escapeHTML(priority)}</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">Tahap: ${escapeHTML(tahap)}</span>
+        </div>
+    `;
+}
+
+function renderPicSideBySideHTML(item) {
+    const pic = item.pic_name || '-';
+    const kategori = getKategoriValue(item);
+
+    return `
+        <span class="inline-flex flex-wrap items-center gap-1.5">
+            <span class="font-semibold text-slate-700">${escapeHTML(pic)}</span>
+            <span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">${escapeHTML(kategori)}</span>
+        </span>
+    `;
+}
+
+function renderPicStackedHTML(item) {
+    const pic = item.pic_name || '-';
+    const kategori = getKategoriValue(item);
+
+    return `
+        <div class="inline-flex flex-col items-start gap-1">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
+                <i class="fa-solid fa-user-tie text-indigo-500"></i>
+                <span>${escapeHTML(pic)}</span>
+            </div>
+            <span class="pl-3 text-xs font-semibold text-purple-700">${escapeHTML(kategori)}</span>
+        </div>
+    `;
+}
+
 // --- KAWALAN MODAL DAFTAR ARAHAN KERJA (PERLU SIGN IN) ---
 function openRegisterModal() {
     requireAuth(() => {
@@ -242,96 +257,7 @@ function closeRegisterModal() {
     modal.classList.remove('flex');
 }
 
-// --- OPERASI CRUD DATA ---
-async function loadWorkOrders() {
-    if (isSupabaseConnected && supabaseClient) {
-        try {
-            const { data, error } = await supabaseClient
-                .from('work_orders')
-                .select('*')
-                .order('created_at', { ascending: false });
-            if (error) throw error;
-            workOrders = data || [];
-        } catch (err) {
-            workOrders = [];
-        }
-    } else {
-        workOrders = [];
-    }
-    refreshAllUI();
-}
-
-// Tambah Arahan Kerja Baru
-async function handleCreateWorkOrder(e) {
-    e.preventDefault();
-    if (!isSignedIn) {
-        openAuthModal(() => handleCreateWorkOrder(e), 'Sila Sign In dahulu sebelum menyimpan data');
-        return;
-    }
-
-    const btn = document.getElementById('submitWorkBtn');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Menyimpan...</span>';
-
-    const workType = document.getElementById('workTypeInput').value;
-    const location = document.getElementById('inputLocation').value.trim();
-    const jobCategory = document.getElementById('inputJobCategory').value.trim();
-    const picName = document.getElementById('inputPicName').value.trim();
-    const orderNote = document.getElementById('inputOrderNote').value.trim() || null;
-
-    let block = null;
-    let level = null;
-    if (workType === 'Layout') {
-        const pairs = collectBlockLevelPairs('registerBlockLevelList');
-        const serialized = serializeBlockLevelPairs(pairs);
-        block = serialized.block;
-        level = serialized.level;
-    }
-
-    const newRecord = {
-        work_type: workType,
-        location: location,
-        block: block,
-        level: level,
-        job_category: jobCategory,
-        pic_name: picName,
-        order_note: orderNote,
-        status: 'Dalam Proses',
-        completion_note: null,
-        created_at: new Date().toISOString(),
-        completed_at: null
-    };
-
-    try {
-        if (isSupabaseConnected && supabaseClient) {
-            const { data, error } = await supabaseClient
-                .from('work_orders')
-                .insert([newRecord])
-                .select();
-            if (error) throw error;
-            if (data && data.length > 0) {
-                workOrders.unshift(data[0]);
-            }
-        } else {
-            newRecord.id = 'TG-' + Math.floor(1000 + Math.random() * 9000);
-            workOrders.unshift(newRecord);
-        }
-
-        document.getElementById('workOrderForm').reset();
-        resetBlockLevelList('registerBlockLevelList', [{ block: '', level: '' }]);
-        setWorkType(workType);
-        closeRegisterModal();
-        refreshAllUI();
-        showToast(`Arahan kerja (${workType}) berjaya didaftarkan!`, 'success');
-    } catch (err) {
-        showToast('Gagal menyimpan rekod: ' + err.message, 'error');
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Simpan</span>';
-    }
-}
-
-// Buka Modal Edit (Perlu Sign In)
+// --- KAWALAN MODAL EDIT ARAHAN KERJA (PERLU SIGN IN) ---
 function openEditModal(id) {
     requireAuth(() => {
         const item = workOrders.find(w => String(w.id) === String(id));
@@ -341,6 +267,9 @@ function openEditModal(id) {
         document.getElementById('editWorkType').value = item.work_type || 'Layout';
         document.getElementById('editStatus').value = item.status || 'Dalam Proses';
         document.getElementById('editLocation').value = item.location || '';
+        document.getElementById('editPriority').value = item.priority || '-';
+        document.getElementById('editKategori').value = getKategoriValue(item);
+        document.getElementById('editTahap').value = item.tahap || '-';
         document.getElementById('editJobCategory').value = item.job_category || '';
         document.getElementById('editPicName').value = item.pic_name || '';
         document.getElementById('editOrderNote').value = item.order_note || '';
@@ -379,7 +308,96 @@ function toggleEditLayoutFields() {
     }
 }
 
-// Simpan Perubahan Edit ke Supabase & UI
+// --- OPERASI CRUD DATA (CLOUDFLARE D1) ---
+async function loadWorkOrders(isBackgroundPoll = false) {
+    try {
+        const res = await fetch(API_BASE);
+        if (!res.ok) throw new Error('Gagal memuatkan data');
+        const data = await res.json();
+        workOrders = Array.isArray(data) ? data : [];
+    } catch (err) {
+        if (!isBackgroundPoll) {
+            showToast('Ralat sambungan D1: ' + err.message, 'error');
+        }
+    }
+    refreshAllUI();
+}
+
+// Tambah Arahan Kerja Baru
+async function handleCreateWorkOrder(e) {
+    e.preventDefault();
+    if (!isSignedIn) {
+        openAuthModal(() => handleCreateWorkOrder(e), 'Sila Sign In dahulu sebelum menyimpan data');
+        return;
+    }
+
+    const btn = document.getElementById('submitWorkBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Menyimpan...</span>';
+
+    const workType = document.getElementById('workTypeInput').value;
+    const location = document.getElementById('inputLocation').value.trim();
+    const priority = document.getElementById('inputPriority')?.value || '-';
+    const kategoriRaw = document.getElementById('inputKategori')?.value.trim() || '-';
+    const kategori = kategoriRaw === '' ? '-' : kategoriRaw;
+    const tahap = document.getElementById('inputTahap')?.value || '-';
+    const jobCategory = document.getElementById('inputJobCategory').value.trim();
+    const picName = document.getElementById('inputPicName').value.trim();
+    const orderNote = document.getElementById('inputOrderNote').value.trim() || null;
+
+    let block = null;
+    let level = null;
+    if (workType === 'Layout') {
+        const pairs = collectBlockLevelPairs('registerBlockLevelList');
+        const serialized = serializeBlockLevelPairs(pairs);
+        block = serialized.block;
+        level = serialized.level;
+    }
+
+    const newRecord = {
+        work_type: workType,
+        location,
+        block,
+        level,
+        priority,
+        kategori,
+        tahap,
+        job_category: jobCategory,
+        pic_name: picName,
+        order_note: orderNote,
+        status: 'Dalam Proses',
+        completion_note: null,
+        completed_at: null
+    };
+
+    try {
+        const res = await fetch(API_BASE, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(newRecord)
+        });
+        if (!res.ok) throw new Error('Gagal menyimpan ke D1');
+        const created = await res.json();
+        workOrders.unshift(created);
+
+        document.getElementById('workOrderForm').reset();
+        document.getElementById('inputPriority').value = '-';
+        document.getElementById('inputKategori').value = '-';
+        document.getElementById('inputTahap').value = '-';
+        resetBlockLevelList('registerBlockLevelList', [{ block: '', level: '' }]);
+        setWorkType(workType);
+        closeRegisterModal();
+        refreshAllUI();
+        showToast(`Arahan kerja (${workType}) berjaya didaftarkan!`, 'success');
+    } catch (err) {
+        showToast('Gagal menyimpan rekod: ' + err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Simpan</span>';
+    }
+}
+
+// Simpan Perubahan Edit ke D1 & UI
 async function handleUpdateWorkOrder(e) {
     e.preventDefault();
     if (!isSignedIn) {
@@ -396,6 +414,10 @@ async function handleUpdateWorkOrder(e) {
     const workType = document.getElementById('editWorkType').value;
     const status = document.getElementById('editStatus').value;
     const location = document.getElementById('editLocation').value.trim();
+    const priority = document.getElementById('editPriority')?.value || '-';
+    const kategoriRaw = document.getElementById('editKategori')?.value.trim() || '-';
+    const kategori = kategoriRaw === '' ? '-' : kategoriRaw;
+    const tahap = document.getElementById('editTahap')?.value || '-';
     const jobCategory = document.getElementById('editJobCategory').value.trim();
     const picName = document.getElementById('editPicName').value.trim();
     const orderNote = document.getElementById('editOrderNote').value.trim() || null;
@@ -416,10 +438,13 @@ async function handleUpdateWorkOrder(e) {
 
     const updatedFields = {
         work_type: workType,
-        status: status,
-        location: location,
-        block: block,
-        level: level,
+        status,
+        location,
+        block,
+        level,
+        priority,
+        kategori,
+        tahap,
         job_category: jobCategory,
         pic_name: picName,
         order_note: orderNote,
@@ -428,17 +453,17 @@ async function handleUpdateWorkOrder(e) {
     };
 
     try {
-        if (isSupabaseConnected && supabaseClient) {
-            const { error } = await supabaseClient
-                .from('work_orders')
-                .update(updatedFields)
-                .eq('id', id);
-            if (error) throw error;
-        }
+        const res = await fetch(`${API_BASE}/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(updatedFields)
+        });
+        if (!res.ok) throw new Error('Gagal mengemas kini rekod D1');
+        const updatedRow = await res.json();
 
         const idx = workOrders.findIndex(item => String(item.id) === String(id));
         if (idx !== -1) {
-            workOrders[idx] = { ...workOrders[idx], ...updatedFields };
+            workOrders[idx] = updatedRow;
         }
 
         closeEditModal();
@@ -452,7 +477,6 @@ async function handleUpdateWorkOrder(e) {
     }
 }
 
-// Sahkan Kerja Selesai + Nota + Tarikh/Masa Siap Automatik
 async function confirmCompleteWorkOrder(e) {
     e.preventDefault();
     if (!isSignedIn) {
@@ -464,24 +488,30 @@ async function confirmCompleteWorkOrder(e) {
     const note = document.getElementById('completionNoteInput').value.trim();
     const completedAt = new Date().toISOString();
 
+    const payload = {
+        status: 'Selesai',
+        completion_note: note,
+        completed_at: completedAt
+    };
+
     try {
-        if (isSupabaseConnected && supabaseClient) {
-            const { error } = await supabaseClient
-                .from('work_orders')
-                .update({
-                    status: 'Selesai',
-                    completion_note: note,
-                    completed_at: completedAt
-                })
-                .eq('id', id);
-            if (error) throw error;
-        }
+        const res = await fetch(`${API_BASE}/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Gagal mengemas kini status D1');
+
+        const json = await res.json().catch(() => null);
+        const serverRow = Array.isArray(json) ? json[0] : (json?.data || json);
 
         const idx = workOrders.findIndex(item => String(item.id) === String(id));
         if (idx !== -1) {
-            workOrders[idx].status = 'Selesai';
-            workOrders[idx].completion_note = note;
-            workOrders[idx].completed_at = completedAt;
+            workOrders[idx] = {
+                ...workOrders[idx],
+                ...(serverRow && typeof serverRow === 'object' ? serverRow : {}),
+                ...payload
+            };
         }
 
         closeCompleteModal();
@@ -489,33 +519,6 @@ async function confirmCompleteWorkOrder(e) {
         showToast('Status kerja dikemaskini kepada SELESAI!', 'success');
     } catch (err) {
         showToast('Ralat mengemaskini status: ' + err.message, 'error');
-    }
-}
-
-// Padam Rekod (Perlu Sign In)
-async function executeDeleteWorkOrder() {
-    const id = document.getElementById('deleteTargetId').value;
-    if (!isSignedIn) {
-        showToast('Akses ditolak! Sila Sign In dahulu.', 'error');
-        return;
-    }
-
-    try {
-        if (isSupabaseConnected && supabaseClient) {
-            const { error } = await supabaseClient
-                .from('work_orders')
-                .delete()
-                .eq('id', id);
-            if (error) throw error;
-        }
-
-        workOrders = workOrders.filter(item => String(item.id) !== String(id));
-
-        closeDeleteModal();
-        refreshAllUI();
-        showToast('Rekod arahan kerja telah berjaya dipadam.', 'info');
-    } catch (err) {
-        showToast('Gagal memadam rekod: ' + err.message, 'error');
     }
 }
 
@@ -699,6 +702,7 @@ function updateCharts() {
 
 function renderRecentOrders() {
     const container = document.getElementById('recentOrdersContainer');
+    if (!container) return;
     const recent = workOrders.slice(0, 4);
 
     if (recent.length === 0) {
@@ -708,6 +712,7 @@ function renderRecentOrders() {
 
     container.innerHTML = recent.map(item => {
         const isDone = item.status === 'Selesai';
+        const safeId = escapeHTML(item.id);
         const typeBadge = item.work_type === 'Layout'
             ? 'bg-indigo-100 text-indigo-700 border-indigo-200'
             : 'bg-pink-100 text-pink-700 border-pink-200';
@@ -720,13 +725,16 @@ function renderRecentOrders() {
         return `
             <div class="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/70 hover:bg-white hover:border-indigo-200 hover:shadow-sm transition flex items-start justify-between gap-3">
                 <div class="min-w-0">
-                    <div class="flex items-center gap-2 mb-1">
+                    <div class="flex items-center gap-2 mb-1 flex-wrap">
                         <span class="px-2 py-0.5 text-[10px] font-extrabold rounded-md border ${typeBadge}">${escapeHTML(item.work_type)}</span>
+                        <span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-slate-200/70 text-slate-700">${escapeHTML(item.priority || '-')}</span>
                         <span class="text-[11px] text-slate-400 font-medium truncate">${formatDateTime(item.created_at)}</span>
                     </div>
                     <p class="text-xs font-bold text-slate-800 truncate">${escapeHTML(item.job_category)}</p>
-                    <p class="text-[11px] text-slate-500 truncate mt-0.5">
-                        <i class="fa-solid fa-location-dot text-rose-400 mr-1"></i>${escapeHTML(item.location)} &bull; PIC: <span class="font-semibold text-slate-700">${escapeHTML(item.pic_name)}</span>
+                    <p class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                        <span><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i>${escapeHTML(item.location)}</span>
+                        <span>&bull;</span>
+                        ${renderPicSideBySideHTML(item)}
                     </p>
                     ${hasOrderNote ? `
                         <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-2 py-1 mt-1.5">
@@ -739,7 +747,7 @@ function renderRecentOrders() {
                         ${isDone ? 'Selesai' : 'Dalam Proses'}
                     </span>
                     ${(isSignedIn && !isDone) ? `
-                        <button onclick="openCompleteModal('${item.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition cursor-pointer">
+                        <button type="button" onclick="openCompleteModal('${safeId}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition cursor-pointer">
                             Selesai
                         </button>
                     ` : ''}
@@ -771,21 +779,25 @@ function setStatusFilter(status) {
 function renderWorkOrdersList() {
     const searchQuery = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
     const typeFilter = document.getElementById('typeFilterSelect')?.value || 'Semua';
+    const priorityFilter = document.getElementById('priorityFilterSelect')?.value || 'Semua';
 
     const filtered = workOrders.filter(item => {
         const matchStatus = currentStatusFilter === 'Semua' || item.status === currentStatusFilter;
         const matchType = typeFilter === 'Semua' || item.work_type === typeFilter;
+        const matchPriority = priorityFilter === 'Semua' || (item.priority || '-') === priorityFilter;
         const matchSearch = !searchQuery || [
             item.location,
             item.block,
             item.level,
+            item.priority,
+            item.tahap,
             item.job_category,
             item.pic_name,
             item.order_note,
             item.completion_note
         ].some(val => val && String(val).toLowerCase().includes(searchQuery));
 
-        return matchStatus && matchType && matchSearch;
+        return matchStatus && matchType && matchPriority && matchSearch;
     });
 
     const desktopBody = document.getElementById('desktopTableBody');
@@ -804,6 +816,7 @@ function renderWorkOrdersList() {
     // 1. Render Jadual Desktop (6 Kolum)
     desktopBody.innerHTML = filtered.map(item => {
         const isDone = item.status === 'Selesai';
+        const safeId = escapeHTML(item.id);
         const typeBadge = item.work_type === 'Layout'
             ? 'bg-indigo-100 text-indigo-700 border-indigo-200'
             : 'bg-pink-100 text-pink-700 border-pink-200';
@@ -832,17 +845,15 @@ function renderWorkOrdersList() {
                 </td>
                 <td class="py-4 px-5 align-top max-w-xs">
                     <div class="font-semibold text-slate-800">${escapeHTML(item.job_category)}</div>
+                    ${renderMetaBadgesHTML(item)}
                     ${hasOrderNote ? `
-                        <div class="mt-1.5 p-2 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs text-slate-700">
+                        <div class="mt-2 p-2 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs text-slate-700">
                             <span class="font-bold text-amber-800">Nota:</span> ${escapeHTML(item.order_note)}
                         </div>
                     ` : ''}
                 </td>
                 <td class="py-4 px-5 align-top">
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
-                        <i class="fa-solid fa-user-tie text-indigo-500"></i>
-                        ${escapeHTML(item.pic_name)}
-                    </div>
+                    ${renderPicStackedHTML(item)}
                 </td>
                 <td class="py-4 px-5 align-top max-w-xs">
                     ${hasCompletionNote || item.completed_at ? `
@@ -866,14 +877,14 @@ function renderWorkOrdersList() {
                         ${isSignedIn ? `
                             <div class="inline-flex items-center gap-1.5">
                                 ${!isDone ? `
-                                    <button onclick="openCompleteModal('${item.id}')" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-bold shadow-sm transition inline-flex items-center gap-1 cursor-pointer">
+                                    <button type="button" onclick="openCompleteModal('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-bold shadow-sm transition inline-flex items-center gap-1 cursor-pointer">
                                         <i class="fa-solid fa-check"></i> Selesai
                                     </button>
                                 ` : ''}
-                                <button onclick="openEditModal('${item.id}')" title="Edit Rekod" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-700 hover:text-white text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer">
+                                <button type="button" onclick="openEditModal('${safeId}')" title="Edit Rekod" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-700 hover:text-white text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer">
                                     <i class="fa-solid fa-pen-to-square"></i> Edit
                                 </button>
-                                <button onclick="openDeleteModal('${item.id}')" title="Padam Rekod" class="p-1.5 rounded-xl bg-rose-100 hover:bg-rose-600 text-rose-600 hover:text-white transition cursor-pointer">
+                                <button type="button" onclick="openDeleteModal('${safeId}')" title="Padam Rekod" class="p-1.5 rounded-xl bg-rose-100 hover:bg-rose-600 text-rose-600 hover:text-white transition cursor-pointer">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </div>
@@ -887,6 +898,7 @@ function renderWorkOrdersList() {
     // 2. Render Kad Responsif (Mobile & Tablet)
     mobileContainer.innerHTML = filtered.map(item => {
         const isDone = item.status === 'Selesai';
+        const safeId = escapeHTML(item.id);
         const typeBadge = item.work_type === 'Layout'
             ? 'bg-indigo-100 text-indigo-700 border-indigo-200'
             : 'bg-pink-100 text-pink-700 border-pink-200';
@@ -912,7 +924,8 @@ function renderWorkOrdersList() {
                     </div>
 
                     <h4 class="font-display font-bold text-base text-slate-800">${escapeHTML(item.job_category)}</h4>
-                    <p class="text-xs text-slate-600 mt-1.5 flex items-start gap-1.5">
+                    ${renderMetaBadgesHTML(item)}
+                    <p class="text-xs text-slate-600 mt-2 flex items-start gap-1.5">
                         <i class="fa-solid fa-location-dot text-rose-500 mt-0.5"></i>
                         <span>${escapeHTML(item.location)}</span>
                     </p>
@@ -926,8 +939,11 @@ function renderWorkOrdersList() {
                         </div>
                     ` : ''}
 
-                    <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                        <span class="font-bold text-slate-700"><i class="fa-solid fa-user-tie text-indigo-500 mr-1"></i>${escapeHTML(item.pic_name)}</span>
+                    <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+                        <div class="inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-tie text-indigo-500"></i>
+                            ${renderPicSideBySideHTML(item)}
+                        </div>
                         <span>${formatDateTime(item.created_at)}</span>
                     </div>
 
@@ -943,14 +959,14 @@ function renderWorkOrdersList() {
                 ${isSignedIn ? `
                     <div class="flex flex-wrap items-center gap-2 pt-1">
                         ${!isDone ? `
-                            <button onclick="openCompleteModal('${item.id}')" class="flex-1 py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
+                            <button type="button" onclick="openCompleteModal('${safeId}')" class="flex-1 py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-check-double"></i> Tandakan Selesai
                             </button>
                         ` : ''}
-                        <button onclick="openEditModal('${item.id}')" class="py-2.5 px-3.5 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <button type="button" onclick="openEditModal('${safeId}')" class="py-2.5 px-3.5 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
                             <i class="fa-solid fa-pen-to-square"></i> Edit
                         </button>
-                        <button onclick="openDeleteModal('${item.id}')" class="py-2.5 px-3.5 rounded-xl bg-rose-100 text-rose-600 hover:bg-rose-600 hover:text-white text-xs font-bold transition cursor-pointer">
+                        <button type="button" onclick="openDeleteModal('${safeId}')" class="py-2.5 px-3.5 rounded-xl bg-rose-100 text-rose-600 hover:bg-rose-600 hover:text-white text-xs font-bold transition cursor-pointer">
                             <i class="fa-solid fa-trash-can"></i> Padam
                         </button>
                     </div>
@@ -970,7 +986,8 @@ function openCompleteModal(id) {
         document.getElementById('completionNoteInput').value = '';
         document.getElementById('completeOrderSummary').innerHTML = `
             <div class="font-bold text-slate-800">${escapeHTML(item.job_category)} (${escapeHTML(item.work_type)})</div>
-            <div class="text-slate-500">Lokasi: ${escapeHTML(item.location)} &bull; PIC: ${escapeHTML(item.pic_name)}</div>
+            <div class="text-slate-500">Lokasi: ${escapeHTML(item.location)} &bull; PIC: ${escapeHTML(item.pic_name)} (${escapeHTML(getKategoriValue(item))})</div>
+            <div class="text-slate-500">Priority: ${escapeHTML(item.priority || '-')} &bull; Tahap: ${escapeHTML(item.tahap || '-')}</div>
         `;
 
         const modal = document.getElementById('completeModal');
@@ -1044,7 +1061,7 @@ function verifySignInPassword(e) {
         const actionToRun = pendingAuthAction;
         closeAuthModal();
         updateAuthUI();
-        renderWorkOrdersList();
+        refreshAllUI();
         showToast('Berjaya Sign In! Anda kini boleh menggunakan semua fungsi.', 'success');
 
         if (typeof actionToRun === 'function') {
@@ -1060,7 +1077,7 @@ function signOutUser() {
     pendingAuthAction = null;
     sessionStorage.removeItem(AUTH_SESSION_KEY);
     updateAuthUI();
-    renderWorkOrdersList();
+    refreshAllUI();
     showToast('Anda telah Sign Out.', 'info');
 }
 
@@ -1079,6 +1096,31 @@ function openDeleteModal(id) {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
     }, 'Sign In diperlukan untuk memadam rekod');
+}
+
+async function executeDeleteWorkOrder() {
+    if (!isSignedIn) {
+        openAuthModal(null, 'Sign In diperlukan untuk memadam rekod');
+        return;
+    }
+
+    const id = document.getElementById('deleteTargetId')?.value;
+    if (!id) return;
+
+    try {
+        const res = await fetch(`${API_BASE}/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: getAuthHeaders()
+        });
+        if (!res.ok) throw new Error('Gagal memadam rekod D1');
+
+        workOrders = workOrders.filter(item => String(item.id) !== String(id));
+        closeDeleteModal();
+        refreshAllUI();
+        showToast('Rekod arahan kerja berjaya dipadam!', 'success');
+    } catch (err) {
+        showToast('Ralat memadam rekod: ' + err.message, 'error');
+    }
 }
 
 function closeDeleteModal() {
@@ -1101,8 +1143,11 @@ function exportToExcel() {
                 'Jenis Arahan': item.work_type,
                 'Lokasi': item.location || '-',
                 'Blok & Tingkat': item.work_type === 'Layout' ? formatBlockLevelPlainText(item) : 'N/A',
+                'Priority': item.priority || '-',
+                'Tahap': item.tahap || '-',
                 'Jenis Kerja': item.job_category || '-',
                 'Nama PIC': item.pic_name || '-',
+                'Kategori': getKategoriValue(item),
                 'Status': item.status,
                 'Nota Dalam Proses': item.order_note || '-',
                 'Tarikh & Masa Masuk': formatDateTime(item.created_at),
@@ -1116,7 +1161,10 @@ function exportToExcel() {
                 { wch: 15 },
                 { wch: 24 },
                 { wch: 30 },
+                { wch: 14 },
+                { wch: 16 },
                 { wch: 28 },
+                { wch: 20 },
                 { wch: 20 },
                 { wch: 15 },
                 { wch: 28 },

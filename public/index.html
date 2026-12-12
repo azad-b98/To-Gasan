@@ -38,10 +38,7 @@
     <!-- SheetJS (XLSX) untuk Export Excel Sebenar -->
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     
-    <!-- Supabase JS Client v2 -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<style src="style.css"></style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-white text-slate-800 antialiased min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
 
@@ -71,19 +68,19 @@
                 <!-- Butang Tindakan Utama Header -->
                 <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
                     <!-- Butang Utama Daftar Arahan Kerja (Perlu Sign In) -->
-                    <button onclick="openRegisterModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-700 hover:via-purple-700 hover:to-pink-700 shadow-md shadow-indigo-200 transition-all active:scale-95 cursor-pointer">
+                    <button type="button" onclick="openRegisterModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-700 hover:via-purple-700 hover:to-pink-700 shadow-md shadow-indigo-200 transition-all active:scale-95 cursor-pointer">
                         <i data-lucide="plus-circle" class="w-4 h-4"></i>
                         <span>Daftar Arahan Kerja</span>
                     </button>
 
                     <!-- Butang Export Excel (Perlu Sign In) -->
-                    <button onclick="exportToExcel()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-sm shadow-emerald-200 transition-all active:scale-95 cursor-pointer">
+                    <button type="button" onclick="exportToExcel()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-sm shadow-emerald-200 transition-all active:scale-95 cursor-pointer">
                         <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
                         <span>Export</span>
                     </button>
 
                     <!-- Indikator Status Sign In / Sign Out -->
-                    <button onclick="handleAuthButtonClick()" id="authToggleBtn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-all active:scale-95 cursor-pointer">
+                    <button type="button" onclick="handleAuthButtonClick()" id="authToggleBtn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-all active:scale-95 cursor-pointer">
                         <span id="authStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
                         <i id="authIcon" class="fa-solid fa-right-to-bracket text-slate-500"></i>
                         <span id="authBtnText">Sign In</span>
@@ -98,11 +95,11 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
             <div class="flex items-center justify-between gap-2 overflow-x-auto">
                 <div class="flex items-center gap-2">
-                    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-tab inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap bg-indigo-600 text-white shadow-md shadow-indigo-200 cursor-pointer">
+                    <button type="button" onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-tab inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap bg-indigo-600 text-white shadow-md shadow-indigo-200 cursor-pointer">
                         <i data-lucide="pie-chart" class="w-4 h-4"></i>
                         <span>Dashboard</span>
                     </button>
-                    <button onclick="switchTab('list')" id="nav-list" class="nav-tab inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap bg-white text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 cursor-pointer">
+                    <button type="button" onclick="switchTab('list')" id="nav-list" class="nav-tab inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap bg-white text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 cursor-pointer">
                         <i data-lucide="list-checks" class="w-4 h-4"></i>
                         <span>Senarai Kerja</span>
                         <span id="navBadgeTotal" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-700 font-extrabold">0</span>
@@ -232,7 +229,7 @@
                             </span>
                             Arahan Kerja Terkini
                         </h3>
-                        <button onclick="switchTab('list')" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer">
+                        <button type="button" onclick="switchTab('list')" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer">
                             Lihat Semua &rarr;
                         </button>
                     </div>
@@ -253,28 +250,34 @@
                     
                     <!-- Butang Penapis Status -->
                     <div class="flex flex-wrap items-center gap-2">
-                        <button onclick="setStatusFilter('Semua')" id="filter-Semua" class="status-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
+                        <button type="button" onclick="setStatusFilter('Semua')" id="filter-Semua" class="status-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
                             Semua Kerja (<span id="count-Semua">0</span>)
                         </button>
-                        <button onclick="setStatusFilter('Dalam Proses')" id="filter-Dalam Proses" class="status-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
+                        <button type="button" onclick="setStatusFilter('Dalam Proses')" id="filter-Dalam Proses" class="status-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
                             Dalam Proses (<span id="count-Dalam Proses">0</span>)
                         </button>
-                        <button onclick="setStatusFilter('Selesai')" id="filter-Selesai" class="status-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">
+                        <button type="button" onclick="setStatusFilter('Selesai')" id="filter-Selesai" class="status-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">
                             Siap (<span id="count-Selesai">0</span>)
                         </button>
                     </div>
 
-                    <!-- Kotak Carian & Penapis Jenis -->
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <!-- Kotak Carian & Penapis Jenis / Priority -->
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-wrap">
                         <select id="typeFilterSelect" onchange="renderWorkOrdersList()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500 cursor-pointer">
                             <option value="Semua">Semua Jenis (Layout & Detail)</option>
                             <option value="Layout">Jenis: Layout Sahaja</option>
                             <option value="Detail">Jenis: Detail Sahaja</option>
                         </select>
 
+                        <select id="priorityFilterSelect" onchange="renderWorkOrdersList()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500 cursor-pointer">
+                            <option value="Semua">Semua Priority</option>
+                            <option value="Urgent">Priority: Urgent</option>
+                            <option value="Tak Urgent">Priority: Tak Urgent</option>
+                        </select>
+
                         <div class="relative flex-grow sm:w-64">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <input type="text" id="searchInput" oninput="renderWorkOrdersList()" placeholder="Cari lokasi, PIC, butiran..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 text-xs font-medium outline-none transition">
+                            <input type="text" id="searchInput" oninput="renderWorkOrdersList()" placeholder="Cari lokasi, PIC, tahap..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 text-xs font-medium outline-none transition">
                         </div>
                     </div>
                 </div>
@@ -293,7 +296,7 @@
                             <tr class="bg-gradient-to-r from-slate-50 via-indigo-50/40 to-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
                                 <th class="py-4 px-5">Jenis & Tarikh Masuk</th>
                                 <th class="py-4 px-5">Lokasi / Blok / Aras</th>
-                                <th class="py-4 px-5">Butiran & Nota (dalam proses)</th>
+                                <th class="py-4 px-5">Butiran, Priority & Tahap</th>
                                 <th class="py-4 px-5">Nama PIC</th>
                                 <th class="py-4 px-5">Nota (selesai)</th>
                                 <th class="py-4 px-5">Status</th>
@@ -313,7 +316,7 @@
                 </div>
                 <h3 class="font-display font-bold text-lg text-slate-800">Tiada Arahan Kerja Ditemui</h3>
                 <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">Tiada rekod yang sepadan dengan carian atau penapis semasa. Klik butang di bawah untuk mendaftar arahan kerja baru.</p>
-                <button onclick="openRegisterModal()" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm hover:from-indigo-700 hover:to-purple-700 shadow-md transition cursor-pointer">
+                <button type="button" onclick="openRegisterModal()" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm hover:from-indigo-700 hover:to-purple-700 shadow-md transition cursor-pointer">
                     <i class="fa-solid fa-plus"></i> Daftar Arahan Kerja
                 </button>
             </div>
@@ -341,7 +344,7 @@
                     </h3>
                     <p class="text-xs text-indigo-100 mt-0.5">Tarikh & masa masuk direkodkan</p>
                 </div>
-                <button onclick="closeRegisterModal()" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer">
+                <button type="button" onclick="closeRegisterModal()" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
@@ -395,6 +398,42 @@
                         </div>
                     </div>
 
+                    <!-- Priority, Kategori & Tahap -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label for="inputPriority" class="block text-xs font-bold text-slate-700 mb-1.5">
+                                <i class="fa-solid fa-gauge-high text-rose-500 mr-1"></i> Priority
+                            </label>
+                            <select id="inputPriority" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-500 text-sm font-semibold text-slate-700 outline-none transition cursor-pointer">
+                                <option value="Urgent">Urgent</option>
+                                <option value="Tak Urgent">Tak Urgent</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="inputKategori" class="block text-xs font-bold text-slate-700 mb-1.5">
+                                <i class="fa-solid fa-tags text-purple-500 mr-1"></i> Kategori
+                            </label>
+                            <select id="inputKategori" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-500 text-sm font-semibold text-slate-700 outline-none transition cursor-pointer">
+                                <option value="Arkitek">Arkitek</option>
+                                <option value="Sivil">Sivil</option>
+                                <option value="Elektrik">Elektrik</option>
+                                <option value="Mekanikal">Mekanikal</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="inputTahap" class="block text-xs font-bold text-slate-700 mb-1.5">
+                                <i class="fa-solid fa-stairs text-indigo-500 mr-1"></i> Tahap
+                            </label>
+                            <select id="inputTahap" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-500 text-sm font-semibold text-slate-700 outline-none transition cursor-pointer">
+                                <option value="Simple">Simple</option>
+                                <option value="Sederhana">Sederhana</option>
+                                <option value="Kompleks">Kompleks</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div>
                         <label for="inputJobCategory" class="block text-xs font-bold text-slate-700 mb-1.5">
                             <i class="fa-solid fa-screwdriver-wrench text-amber-500 mr-1"></i> Butiran Kerja <span class="text-rose-500">*</span>
@@ -442,7 +481,7 @@
                     </h3>
                     <p class="text-xs text-amber-50 mt-0.5">Kemas kini semua maklumat arahan kerja pada bila-bila masa</p>
                 </div>
-                <button onclick="closeEditModal()" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer">
+                <button type="button" onclick="closeEditModal()" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
@@ -487,6 +526,34 @@
                     </div>
                     <div id="editBlockLevelList" class="space-y-2.5">
                         <!-- Baris Blok & No/Tingkat dijana oleh JS -->
+                    </div>
+                </div>
+
+                <!-- Priority, Kategori & Tahap (Edit) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label for="editPriority" class="block text-xs font-bold text-slate-700 mb-1.5">Priority</label>
+                        <select id="editPriority" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500 cursor-pointer">
+                            <option value="Urgent">Urgent</option>
+                            <option value="Tak Urgent">Tak Urgent</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="editKategori" class="block text-xs font-bold text-slate-700 mb-1.5">Kategori</label>
+                        <select id="editKategori" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500 cursor-pointer">
+                            <option value="Arkitek">Arkitek</option>
+                            <option value="Sivil">Sivil</option>
+                            <option value="Elektrik">Elektrik</option>
+                            <option value="Mekanikal">Mekanikal</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="editTahap" class="block text-xs font-bold text-slate-700 mb-1.5">Tahap</label>
+                        <select id="editTahap" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500 cursor-pointer">
+                            <option value="Simple">Simple</option>
+                            <option value="Sederhana">Sederhana</option>
+                            <option value="Kompleks">Kompleks</option>
+                        </select>
                     </div>
                 </div>
 
@@ -568,7 +635,7 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL 2: SIGN IN (PASSWORD: 1607) ==================== -->
+    <!-- ==================== MODAL 2: SIGN IN (PASSWORD: adm1) ==================== -->
     <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
         <div class="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden fade-in">
             <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 px-6 py-4 text-white">
